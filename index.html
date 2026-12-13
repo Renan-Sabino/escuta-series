@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Escuta Séries</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Escuta">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#141118">
+<style>
+/* Layout: uma coluna de app de celular; biblioteca em cima, player fixo embaixo que abre em tela cheia */
+:root{
+  --bg:#f3f1f6; --surface:#ffffff; --raised:#e9e5ef; --fg:#1b1724; --muted:#6c6578;
+  --line:#dcd6e4; --accent:#d9561f; --accent-fg:#ffffff; --done:#2f8a5b;
+  --display:-apple-system,BlinkMacSystemFont,"SF Pro Rounded",system-ui,sans-serif; --body:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#141118; --surface:#1d1923; --raised:#29232f; --fg:#f1edf5; --muted:#a39bad;
+  --line:#352e3c; --accent:#f07a3e; --accent-fg:#1a0d06; --done:#5cc48d; color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.45;-webkit-tap-highlight-color:transparent}
+img{max-width:100%}
+.wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-top:calc(20px + env(safe-area-inset-top,0px));padding-bottom:140px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
+h1{font-size:26px;font-weight:700;letter-spacing:-.01em}
+h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;background:var(--accent);color:var(--accent-fg);font-weight:600;font-size:14px}
+.btn.ghost{background:var(--raised);color:var(--fg)}
+.btn.danger{background:transparent;color:#d33;border:1px solid var(--line)}
+.stack{display:flex;flex-direction:column;gap:24px}
+.section{display:flex;flex-direction:column;gap:12px}
+
+.continue{display:flex;gap:14px;align-items:center;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--line);text-align:left;width:100%}
+.continue .info{min-width:0;flex:1}
+.continue .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.continue .s{color:var(--muted);font-size:13px}
+.bar{height:4px;border-radius:2px;background:var(--raised);overflow:hidden;margin-top:8px}
+.bar>i{display:block;height:100%;background:var(--accent)}
+.playdot{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;flex:none}
+
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{display:flex;flex-direction:column;gap:8px;text-align:left;min-width:0}
+.cover{aspect-ratio:3/4;max-width:100%;border-radius:12px;overflow:hidden;background:var(--raised);display:grid;place-items:center;position:relative}
+.cover img{width:100%;height:100%;object-fit:cover}
+.cover .ini{font-family:var(--display);font-size:40px;font-weight:700;color:var(--muted)}
+.card .t{font-weight:600;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .s{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+
+.empty{padding:28px 20px;border:1.5px dashed var(--line);border-radius:16px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center;color:var(--muted)}
+.empty strong{color:var(--fg);font-family:var(--display);font-size:17px}
+
+.back{color:var(--muted);font-size:14px;display:inline-flex;gap:6px;align-items:center;margin-bottom:14px}
+.series-head{display:flex;gap:16px;align-items:flex-end}
+.series-head .cover{width:110px;flex:none}
+.series-head .meta{min-width:0;display:flex;flex-direction:column;gap:6px}
+.series-head p{margin:0;color:var(--muted);font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.chapters{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.ch{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.ch .num{width:40px;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600;font-size:13px;flex:none;text-align:center}
+.ch .main{flex:1;min-width:0;text-align:left}
+.ch .t{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch .s{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ch.playing .t{color:var(--accent)}
+.ch.done .t{color:var(--muted)}
+.tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;letter-spacing:.02em;white-space:nowrap}
+.tag.new{background:var(--raised);color:var(--fg)}
+.tag.mid{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+.tag.ok{background:color-mix(in srgb,var(--done) 18%,transparent);color:var(--done)}
+.icon-btn{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--muted);flex:none}
+
+/* formulário */
+.sheet-bg{position:fixed;inset:0;background:rgba(10,8,14,.55);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surface);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:20px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:14px;max-height:90vh;overflow:auto}
+.field{display:flex;flex-direction:column;gap:6px}
+.field span{font-size:13px;color:var(--muted);font-weight:500}
+input[type=text],textarea{font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{min-height:70px;resize:vertical}
+.file-pick{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:14px;cursor:pointer;position:relative}
+.file-pick input{position:absolute;width:1px;height:1px;opacity:0}
+.row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+
+/* mini player */
+.mini{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surface);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.mini-in{max-width:560px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.mini .thumb{width:44px;height:44px;border-radius:8px;overflow:hidden;background:var(--raised);flex:none;display:grid;place-items:center;font-family:var(--display);font-weight:700;color:var(--muted)}
+.mini .thumb img{width:100%;height:100%;object-fit:cover}
+.mini .info{flex:1;min-width:0;text-align:left}
+.mini .t{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini .s{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini .prog{position:absolute;left:0;right:0;top:0;height:2px;background:var(--raised)}
+.mini .prog i{display:block;height:100%;background:var(--accent)}
+
+/* player completo */
+.full{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto}
+.full-in{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;gap:22px;padding:calc(16px + env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px))}
+.full .cover{width:min(70vw,280px);margin:8px auto 0;box-shadow:0 18px 40px rgba(0,0,0,.25)}
+.full .titles{text-align:center;display:flex;flex-direction:column;gap:4px}
+.full .titles h3{font-size:20px}
+.full .titles p{margin:0;color:var(--muted)}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+.times{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:4px}
+.controls{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ctrl{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;position:relative}
+.ctrl small{position:absolute;font-size:10px;font-weight:700;top:50%;left:50%;transform:translate(-50%,-38%)}
+.big{width:76px;height:76px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center}
+.extras{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.chip{padding:8px 14px;border-radius:999px;background:var(--raised);font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
+.chip.on{background:var(--accent);color:var(--accent-fg)}
+.speeds{gap:6px}.speeds .chip{padding:8px 10px}
+.note{font-size:12px;color:var(--muted);text-align:center;margin:0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:60;max-width:calc(100% - 32px)}
+.confirm{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:12px;background:var(--raised)}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:up .22s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<audio id="audio" preload="metadata" playsinline></audio>
+
+<script>
+(() => {
+// ---------- armazenamento no próprio celular (IndexedDB) ----------
+const DBN = "escuta-series", VER = 1;
+let dbp;
+function idb(){
+  if(dbp) return dbp;
+  dbp = new Promise((res,rej)=>{
+    let r; try{ r = indexedDB.open(DBN,VER) }catch(e){ return rej(e) }
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore("series",{keyPath:"id"});
+      const c = d.createObjectStore("chapters",{keyPath:"id"}); c.createIndex("bySeries","seriesId");
+      d.createObjectStore("audio");
+      d.createObjectStore("covers");
+    };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  return dbp;
+}
+async function tx(store, mode, fn){
+  const d = await idb();
+  return new Promise((res,rej)=>{
+    const t = d.transaction(store, mode); const s = t.objectStore(store);
+    let out; const r = fn(s); if(r) r.onsuccess = () => out = r.result;
+    t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  });
+}
+const getAll = s => tx(s,"readonly",st=>st.getAll());
+const get = (s,k) => tx(s,"readonly",st=>st.get(k));
+const put = (s,v,k) => tx(s,"readwrite",st=>k===undefined?st.put(v):st.put(v,k));
+const del = (s,k) => tx(s,"readwrite",st=>st.delete(k));
+// Safari guarda blobs com segurança como ArrayBuffer; o tipo vai junto
+async function toStored(file){ return {type:file.type||"audio/mpeg", name:file.name, buf: await file.arrayBuffer()} }
+function toBlob(v){ if(!v) return null; if(v instanceof Blob) return v; return new Blob([v.buf],{type:v.type||"audio/mpeg"}) }
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const LS = { get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}} };
+async function askPersist(){ try{ if(navigator.storage?.persist) await navigator.storage.persist() }catch{} }
+
+// ---------- estado ----------
+let series = [], chapters = [], covers = {}, view = {name:"home"}, storageOk = true, audioIds = null;
+let cur = null;
+let fullOpen = false, sheet = null, confirmDel = null, lastSave = 0, addReport = null;
+const audio = document.getElementById("audio");
+const app = document.getElementById("app");
+const speeds = [0.75,0.9,1,1.1,1.25,1.5,1.75,2];
+let speed = LS.get("speed",1);
+const sleepOpts = [0,15,30,45,60,"fim"];
+let sleepIdx = 0, sleepAt = 0, sleepEnd = false;
+function sleepLabel(){ if(sleepEnd) return "Dormir: fim do cap."; if(sleepAt) return "Dormir: "+Math.max(0,Math.ceil((sleepAt-Date.now())/60000))+" min"; return "Timer de sono" }
+function cycleSleep(){
+  sleepIdx = (sleepIdx+1)%sleepOpts.length; const v = sleepOpts[sleepIdx];
+  sleepEnd = v==="fim"; sleepAt = (typeof v==="number" && v>0) ? Date.now()+v*60000 : 0;
+  toast(v===0?"Timer desligado":v==="fim"?"Para no fim deste capítulo":"Para em "+v+" minutos"); updateLive();
+}
+
+async function load(){
+  try{
+    series = await getAll("series"); chapters = await getAll("chapters");
+    for(const s of series){ try{ const b = toBlob(await get("covers",s.id)); if(b) covers[s.id]=URL.createObjectURL(b) }catch{} }
+    audioIds = new Set(await tx("audio","readonly",st=>st.getAllKeys()));
+  }catch(e){ storageOk = false }
+  series.sort((a,b)=>b.created-a.created);
+}
+
+// ---------- utilidades ----------
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = s => { s=Math.max(0,Math.floor(s||0)); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0") };
+const capNum = c => { const m = /^cap\.?\s*0*(\d+)\b/i.exec(c.title||""); return m ? Number(m[1]) : null };
+const nice = c => (c.title||"").replace(/^cap\.?\s*0*\d+\s*[-–—:]\s*/i,"") || c.title;
+const label = c => capNum(c)!=null ? `Cap. ${capNum(c)} · ${nice(c)}` : (c.title||"");
+const chOf = sid => chapters.filter(c=>c.seriesId===sid).sort((a,b)=>{ const x=capNum(a), y=capNum(b); return (x!=null&&y!=null&&x!==y) ? x-y : a.order-b.order });
+const status = c => c.done ? "ok" : (c.pos>5 ? "mid" : "new");
+const natural = (a,b) => a.localeCompare(b,undefined,{numeric:true,sensitivity:"base"});
+function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2600) }
+const coverHTML = s => covers[s.id] ? `<img src="${covers[s.id]}" alt="">` : `<span class="ini">${esc((s.name||"?").trim()[0]||"?").toUpperCase()}</span>`;
+const I = {
+  play:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>',
+  pause:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></svg>',
+  back15:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 3.5v4h4"/></svg>',
+  fwd15:'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v4h-4"/></svg>',
+  prev:'<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="2.5" height="14" rx="1"/><path d="M19 5.8v12.4a.8.8 0 0 1-1.2.7L9 12.7a.8.8 0 0 1 0-1.4l8.8-6.2a.8.8 0 0 1 1.2.7z"/></svg>',
+  next:'<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><rect x="16.5" y="5" width="2.5" height="14" rx="1"/><path d="M5 5.8v12.4a.8.8 0 0 0 1.2.7L15 12.7a.8.8 0 0 0 0-1.4L6.2 5.1A.8.8 0 0 0 5 5.8z"/></svg>',
+  down:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>',
+  trash:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  plus:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  check:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+};
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+
+// ---------- telas ----------
+function render(){
+  if(view.name==="series") renderSeries(); else renderHome();
+  renderMini(); renderSheet(); if(fullOpen) renderFull();
+}
+
+function lastPlayed(){
+  const id = LS.get("lastChapter",null);
+  return chapters.find(c=>c.id===id) || chapters.filter(c=>c.lp).sort((a,b)=>b.lp-a.lp)[0] || null;
+}
+
+function renderHome(){
+  const lp = lastPlayed();
+  const lpS = lp && series.find(s=>s.id===lp.seriesId);
+  let h = `<div class="top"><h1>Minhas séries</h1><button class="btn" data-a="new-series">${I.plus}Nova série</button></div><div class="stack">`;
+  if(!storageOk) h += `<div class="empty"><strong>Não consegui salvar neste navegador</strong>Abra fora do modo privado para guardar séries e capítulos.</div>`;
+  if(isIOS && !standalone() && !LS.get("hideInstall",false)) h += `<div class="empty"><strong>Instale na tela inicial</strong>Toque em Compartilhar (o quadrado com a seta) e depois em "Adicionar à Tela de Início". Abrindo pelo ícone, os áudios ficam guardados de vez e o app funciona sem internet.<button class="btn ghost" data-a="hide-install">Entendi</button></div>`;
+  if(lp && lpS){
+    const pct = lp.duration ? Math.min(100,lp.pos/lp.duration*100) : 0;
+    h += `<section class="section"><h2>Continuar ouvindo</h2>
+      <button class="continue" data-a="resume" data-id="${lp.id}">
+        <span class="playdot">${I.play}</span>
+        <span class="info"><div class="t">${esc(label(lp))}</div><div class="s">${esc(lpS.name)} · ${lp.duration?fmt(lp.duration-lp.pos)+" restantes":"retomar"}</div><div class="bar"><i style="width:${pct}%"></i></div></span>
+      </button></section>`;
+  }
+  h += `<section class="section"><h2>Biblioteca</h2>`;
+  if(!series.length){
+    h += `<div class="empty"><strong>Sua biblioteca está vazia</strong>Crie uma série, dê um nome e uma capa, e depois adicione os capítulos em MP3. Os áudios ficam guardados no celular.<button class="btn" data-a="new-series">${I.plus}Criar primeira série</button></div>`;
+  } else {
+    h += `<div class="grid">` + series.map(s=>{
+      const cs = chOf(s.id), done = cs.filter(c=>c.done).length;
+      return `<button class="card" data-a="open" data-id="${s.id}"><div class="cover">${coverHTML(s)}</div><div class="t">${esc(s.name)}</div><div class="s">${cs.length} cap. · ${done} ouvidos</div></button>`;
+    }).join("") + `</div>`;
+  }
+  h += `</section></div>`;
+  app.innerHTML = h;
+}
+
+function renderSeries(){
+  const s = series.find(x=>x.id===view.id); if(!s){ view={name:"home"}; return renderHome() }
+  const cs = chOf(s.id);
+  const nextUp = cs.find(c=>!c.done) || cs[0];
+  const freeable = cs.filter(c=>c.done && audioIds?.has(c.id) && !(cur && cur.id===c.id));
+  let h = `<button class="back" data-a="home">‹ Biblioteca</button>
+  <div class="stack"><div class="series-head"><div class="cover">${coverHTML(s)}</div><div class="meta"><h1>${esc(s.name)}</h1>${s.desc?`<p>${esc(s.desc)}</p>`:""}<p>${cs.length} capítulos</p></div></div>
+  <div class="actions">
+    ${nextUp?`<button class="btn" data-a="play" data-id="${nextUp.id}">${I.play}${nextUp.pos>5&&!nextUp.done?"Continuar":"Ouvir"} cap. ${capNum(nextUp) ?? cs.indexOf(nextUp)+1}</button>`:""}
+    <label class="btn ghost" style="cursor:pointer" for="add-mp3-fixo">${I.plus}Adicionar MP3</label>
+    <button class="btn ghost" data-a="edit-series">Editar</button>
+    ${freeable.length?`<button class="btn ghost" data-a="ask-free">Liberar espaço</button>`:""}
+  </div>`;
+  if(confirmDel && confirmDel.type==="free"){
+    h += `<div class="confirm"><div>Apagar o áudio dos <strong>${freeable.length} capítulos já ouvidos</strong> deste celular? Eles continuam na lista, marcados como ouvidos.</div><div class="row"><button class="btn ghost" data-a="cancel-del">Cancelar</button><button class="btn" data-a="confirm-free">Apagar áudios</button></div></div>`;
+  }
+  if(addReport){ const r = addReport;
+    h += `<div class="confirm"><div><strong>Resultado:</strong> você escolheu ${r.picked} arquivo(s). ${r.novos} capítulo(s) novo(s)${r.devolvidos?`, ${r.devolvidos} já estavam na lista (recebi o áudio de novo)`:""}${r.ignorados?`, ${r.ignorados} não eram áudio`:""}.${r.falhas.length?`<br><strong>Não consegui guardar ${r.falhas.length}:</strong> ${esc(r.falhas.slice(0,8).join(", "))}${r.falhas.length>8?"…":""}. Provavelmente faltou espaço no celular.`:""}</div><div class="row"><button class="btn ghost" data-a="close-report">OK</button></div></div>`; }
+  if(!cs.length){
+    h += `<div class="empty"><strong>Nenhum capítulo ainda</strong>Toque em "Adicionar MP3" e escolha um ou vários arquivos. A ordem segue o número do capítulo no nome do arquivo.</div>`;
+  } else {
+    h += `<ol class="chapters">` + cs.map((c,i)=>{
+      const st = status(c), playing = cur && cur.id===c.id;
+      const noAudio = audioIds && !audioIds.has(c.id) && !c.done;
+      const tag = noAudio?`<span class="tag new" style="opacity:.7">Sem áudio</span>`:st==="ok"?`<span class="tag ok">Ouvido</span>`:st==="mid"?`<span class="tag mid">${c.duration?fmt(c.duration-c.pos)+" restantes":"Em andamento"}</span>`:`<span class="tag new">Novo</span>`;
+      return `<li class="ch ${playing?"playing":""} ${st==="ok"?"done":""}"><span class="num">${capNum(c) ?? i+1}</span>
+        <button class="main" data-a="play" data-id="${c.id}"><div class="t">${esc(nice(c))}</div><div class="s">${c.duration?fmt(c.duration):"—"}</div></button>
+        ${tag}
+        <button class="icon-btn" aria-label="${c.done?"Marcar como não ouvido":"Marcar como ouvido"}" data-a="toggle-done" data-id="${c.id}">${I.check}</button>
+        <button class="icon-btn" aria-label="Apagar capítulo" data-a="del-ch" data-id="${c.id}">${I.trash}</button></li>`;
+    }).join("") + `</ol>`;
+  }
+  if(confirmDel && confirmDel.type==="ch"){
+    const c = chapters.find(x=>x.id===confirmDel.id);
+    if(c) h += `<div class="confirm"><div>Apagar <strong>${esc(c.title)}</strong>? O áudio sai deste aparelho.</div><div class="row"><button class="btn ghost" data-a="cancel-del">Cancelar</button><button class="btn" data-a="confirm-del">Apagar</button></div></div>`;
+  }
+  h += `</div>`;
+  app.innerHTML = h;
+  pickSid = s.id;
+}
+// o seletor fica fora da tela que é redesenhada, para a escolha nunca se perder
+let pickSid = null;
+const pickInp = document.createElement("input");
+pickInp.type = "file"; pickInp.id = "add-mp3-fixo"; pickInp.multiple = true; pickInp.accept = "audio/*,.mp3";
+pickInp.style.cssText = "position:fixed;left:-9999px;width:1px;height:1px;opacity:0";
+document.body.appendChild(pickInp);
+pickInp.addEventListener("change", () => {
+  const fs = [...pickInp.files]; const sid = pickSid;
+  if(fs.length && sid){ toast(`Recebi ${fs.length} arquivo(s). Guardando…`); addFiles(sid, fs).finally(()=>{ pickInp.value = "" }) }
+  else pickInp.value = "";
+});
+
+function renderSheet(){
+  let el = document.getElementById("sheet");
+  if(!sheet){ if(el) el.remove(); return }
+  if(!el){ el = document.createElement("div"); el.id="sheet"; el.className="sheet-bg"; document.body.appendChild(el) }
+  const s = sheet.id ? series.find(x=>x.id===sheet.id) : null;
+  el.innerHTML = `<form class="sheet" id="series-form">
+    <h3>${s?"Editar série":"Nova série"}</h3>
+    <label class="field"><span>Nome</span><input id="f-name" type="text" required value="${esc(s?.name||"")}" placeholder="Ex.: O Domador de Dragões"></label>
+    <label class="field"><span>Descrição (opcional)</span><textarea id="f-desc" placeholder="Sobre o que é a história">${esc(s?.desc||"")}</textarea></label>
+    <label class="file-pick">${I.plus}<span id="f-cover-l">${s&&covers[s.id]?"Trocar capa":"Escolher capa (opcional)"}</span><input id="f-cover" type="file" accept="image/*"></label>
+    ${s?(sheet.confirm?`<div class="confirm"><div>Apagar a série inteira e todos os capítulos deste aparelho?</div><div class="row"><button type="button" class="btn ghost" data-a="sheet-noconfirm">Cancelar</button><button type="button" class="btn" data-a="del-series">Apagar série</button></div></div>`:`<button type="button" class="btn danger" data-a="ask-del-series">Apagar série</button>`):""}
+    <div class="row"><button type="button" class="btn ghost" data-a="close-sheet">Cancelar</button><button type="submit" class="btn">Salvar</button></div>
+  </form>`;
+  const cov = el.querySelector("#f-cover");
+  cov.onchange = () => { if(cov.files[0]) el.querySelector("#f-cover-l").textContent = cov.files[0].name };
+  el.querySelector("#series-form").onsubmit = async e => {
+    e.preventDefault();
+    const name = el.querySelector("#f-name").value.trim(); if(!name) return;
+    const desc = el.querySelector("#f-desc").value.trim();
+    const item = s ? {...s,name,desc} : {id:uid(),name,desc,created:Date.now()};
+    try{
+      if(cov.files[0]){
+        await put("covers",await toStored(cov.files[0]),item.id);
+        if(covers[item.id]) URL.revokeObjectURL(covers[item.id]); covers[item.id]=URL.createObjectURL(cov.files[0]);
+      }
+      await put("series",item);
+    }catch{ toast("Não consegui salvar. Verifique o espaço do aparelho."); return }
+    askPersist();
+    const i = series.findIndex(x=>x.id===item.id); if(i>=0) series[i]=item; else series.unshift(item);
+    sheet = null; view = {name:"series",id:item.id}; render();
+  };
+  el.onclick = e => { if(e.target===el){ sheet=null; renderSheet() } };
+}
+
+// ---------- adicionar capítulos ----------
+function durationOf(blob){
+  return new Promise(res=>{
+    const a = new Audio(); const u = URL.createObjectURL(blob);
+    let fin = false; const done = d => { if(fin) return; fin = true; URL.revokeObjectURL(u); res(isFinite(d)?d:0) };
+    a.preload="metadata"; a.onloadedmetadata=()=>done(a.duration); a.onerror=()=>done(0);
+    setTimeout(()=>done(0),1500); a.src=u;
+  });
+}
+async function addFiles(sid, files){
+  const picked = files.length;
+  files = files.filter(f=>f.type.startsWith("audio")||/\.(mp3|m4a|aac|wav)$/i.test(f.name)).sort((a,b)=>natural(a.name,b.name));
+  if(!files.length) return toast("Escolha arquivos de áudio (MP3)");
+  await askPersist();
+  let novos = 0, devolvidos = 0; const falhas = [];
+  const existing = chOf(sid);
+  let order = existing.reduce((m,c)=>Math.max(m,c.order),0);
+  const prog = document.createElement("div"); prog.className = "toast"; document.body.appendChild(prog);
+  let n = 0;
+  for(const f of files){
+    prog.textContent = `Guardando ${++n} de ${files.length}…`;
+    const title = f.name.replace(/\.[^.]+$/,"").replace(/[_]+/g," ");
+    const ex = existing.find(c=>c.title===title);
+    try{
+      const stored = await toStored(f);
+      if(ex){ await put("audio",stored,ex.id); audioIds?.add(ex.id); devolvidos++; continue }
+      const id = uid();
+      const duration = await durationOf(f);
+      const c = {id,seriesId:sid,title,order:++order,duration,pos:0,done:false,added:Date.now()};
+      await put("audio",stored,id); audioIds?.add(id); await put("chapters",c); chapters.push(c); existing.push(c); novos++;
+    }catch{ falhas.push(title) }
+  }
+  prog.remove();
+  addReport = {picked, novos, devolvidos, ignorados: picked-files.length, falhas};
+  render();
+}
+
+// ---------- player ----------
+let objUrl = null;
+async function loadAudio(c){
+  let blob; try{ blob = toBlob(await get("audio",c.id)) }catch{}
+  if(!blob) return false;
+  if(objUrl) URL.revokeObjectURL(objUrl);
+  objUrl = URL.createObjectURL(blob);
+  audio.src = objUrl;
+  audio.onloadedmetadata = () => {
+    if(!c.duration && isFinite(audio.duration)){ c.duration = audio.duration; put("chapters",c).catch(()=>{}) }
+    if(c.pos && !c.done && c.pos < (audio.duration||Infinity)-3) audio.currentTime = c.pos;
+    audio.playbackRate = speed; updateLive();
+  };
+  audio.playbackRate = speed;
+  return true;
+}
+async function playChapter(id, autoplay=true){
+  const c = chapters.find(x=>x.id===id); if(!c) return;
+  if(cur && cur.id===id && audio.src){ if(autoplay) audio.play().catch(()=>{}); return }
+  saveProgress(true);
+  if(c.done){ c.done = false; c.pos = 0 }
+  if(!await loadAudio(c)) return toast("Esse capítulo está sem áudio. Toque em Adicionar MP3 e escolha o arquivo de novo; o progresso fica.");
+  cur = c; LS.set("lastChapter",id); c.lp = Date.now(); put("chapters",c).catch(()=>{});
+  setMediaSession();
+  if(autoplay) audio.play().catch(()=>{});
+  render();
+}
+function saveProgress(force){
+  if(!cur) return; const now = Date.now();
+  if(!force && now-lastSave<4000) return; lastSave = now;
+  cur.pos = audio.currentTime||cur.pos||0;
+  if(cur.duration && cur.pos/cur.duration>0.97) cur.done = true;
+  put("chapters",cur).catch(()=>{});
+}
+function neighbor(dir){
+  if(!cur) return null; const cs = chOf(cur.seriesId); const i = cs.findIndex(c=>c.id===cur.id);
+  return cs[i+dir]||null;
+}
+function setMediaSession(){
+  if(!("mediaSession" in navigator) || !cur) return;
+  const s = series.find(x=>x.id===cur.seriesId);
+  try{
+    navigator.mediaSession.metadata = new MediaMetadata({title:label(cur), artist:s?.name||"", album:s?.name||"", artwork: covers[cur.seriesId]?[{src:covers[cur.seriesId],sizes:"512x512"}]:[]});
+    navigator.mediaSession.setActionHandler("play",()=>audio.play());
+    navigator.mediaSession.setActionHandler("pause",()=>audio.pause());
+    navigator.mediaSession.setActionHandler("seekbackward",()=>skip(-15));
+    navigator.mediaSession.setActionHandler("seekforward",()=>skip(15));
+    navigator.mediaSession.setActionHandler("previoustrack",()=>{const p=neighbor(-1); if(p) playChapter(p.id)});
+    navigator.mediaSession.setActionHandler("nexttrack",()=>{const n=neighbor(1); if(n) playChapter(n.id)});
+  }catch{}
+}
+function skip(sec){ if(!cur) return; audio.currentTime = Math.max(0,Math.min((audio.duration||0)-0.5,audio.currentTime+sec)); saveProgress(true); updateLive() }
+
+audio.addEventListener("timeupdate",()=>{
+  saveProgress(false);
+  if(sleepAt && Date.now()>=sleepAt){ sleepAt=0; sleepIdx=0; audio.pause(); toast("Timer de sono: áudio pausado") }
+  updateLive();
+});
+audio.addEventListener("pause",()=>{ saveProgress(true); render() });
+audio.addEventListener("play",()=>render());
+audio.addEventListener("ended",()=>{
+  if(!cur) return; cur.done = true; cur.pos = 0; put("chapters",cur).catch(()=>{});
+  if(sleepEnd){ sleepEnd=false; sleepIdx=0; toast("Timer de sono: fim do capítulo"); render(); return }
+  const n = neighbor(1);
+  if(n){ toast("Próximo: "+label(n)); playChapter(n.id) } else { toast("Fim da série até aqui"); render() }
+});
+document.addEventListener("visibilitychange",()=>{ if(document.hidden) saveProgress(true) });
+window.addEventListener("pagehide",()=>saveProgress(true));
+
+function renderMini(){
+  let el = document.getElementById("mini");
+  if(!cur){ if(el) el.remove(); return }
+  if(!el){ el=document.createElement("div"); el.id="mini"; el.className="mini"; document.body.appendChild(el) }
+  const s = series.find(x=>x.id===cur.seriesId);
+  const pct = audio.duration ? audio.currentTime/audio.duration*100 : 0;
+  el.innerHTML = `<div class="prog"><i id="mini-prog" style="width:${pct}%"></i></div><div class="mini-in">
+    <button class="thumb" data-a="full" aria-label="Abrir player">${covers[cur.seriesId]?`<img src="${covers[cur.seriesId]}" alt="">`:esc((s?.name||"?")[0])}</button>
+    <button class="info" data-a="full"><div class="t">${esc(label(cur))}</div><div class="s">${esc(s?.name||"")}</div></button>
+    <button class="icon-btn" style="color:var(--fg)" data-a="skip" data-v="-15" aria-label="Voltar 15 segundos">${I.back15.replace(/34/g,"24")}</button>
+    <button class="playdot" data-a="toggle" aria-label="${audio.paused?"Tocar":"Pausar"}">${audio.paused?I.play:I.pause}</button>
+  </div>`;
+}
+
+function renderFull(){
+  let el = document.getElementById("full");
+  if(!fullOpen || !cur){ if(el) el.remove(); return }
+  if(!el){ el=document.createElement("div"); el.id="full"; el.className="full"; document.body.appendChild(el) }
+  const s = series.find(x=>x.id===cur.seriesId); const cs = chOf(cur.seriesId); const idx = cs.findIndex(c=>c.id===cur.id);
+  el.innerHTML = `<div class="full-in">
+    <button class="icon-btn" style="color:var(--fg)" data-a="close-full" aria-label="Minimizar player">${I.down}</button>
+    <div class="cover">${s?coverHTML(s):""}</div>
+    <div class="titles"><h3>${esc(label(cur))}</h3><p>${esc(s?.name||"")} · capítulo ${idx+1} de ${cs.length}</p></div>
+    <div><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posição no capítulo"><div class="times"><span id="t-cur">0:00</span><span id="t-left">-0:00</span></div></div>
+    <div class="controls">
+      <button class="ctrl" data-a="prev" aria-label="Capítulo anterior" ${idx<=0?"disabled style='opacity:.35'":""}>${I.prev}</button>
+      <button class="ctrl" data-a="skip" data-v="-15" aria-label="Voltar 15 segundos">${I.back15}<small>15</small></button>
+      <button class="big" data-a="toggle" aria-label="${audio.paused?"Tocar":"Pausar"}">${audio.paused?I.play.replace(/22/g,"32"):I.pause.replace(/22/g,"32")}</button>
+      <button class="ctrl" data-a="skip" data-v="15" aria-label="Avançar 15 segundos">${I.fwd15}<small>15</small></button>
+      <button class="ctrl" data-a="next" aria-label="Próximo capítulo" ${idx>=cs.length-1?"disabled style='opacity:.35'":""}>${I.next}</button>
+    </div>
+    <div class="extras speeds">${speeds.map(v=>`<button class="chip ${v===speed?"on":""}" data-a="set-speed" data-v="${v}" aria-pressed="${v===speed}">${v}x</button>`).join("")}</div>
+    <div class="extras"><button class="chip" id="sleep-chip" data-a="sleep" aria-label="Timer de sono">${sleepLabel()}</button></div>
+    <p class="note">Ao terminar, o próximo capítulo começa sozinho.</p>
+  </div>`;
+  const seek = el.querySelector("#seek");
+  let dragging=false;
+  seek.oninput = () => { dragging=true; if(audio.duration) document.getElementById("t-cur").textContent = fmt(seek.value/1000*audio.duration) };
+  seek.onchange = () => { if(audio.duration){ audio.currentTime = seek.value/1000*audio.duration; saveProgress(true) } dragging=false };
+  seek._drag = () => dragging;
+  updateLive();
+}
+function updateLive(){
+  const d = audio.duration||0, t = audio.currentTime||0;
+  const mp = document.getElementById("mini-prog"); if(mp) mp.style.width = (d?t/d*100:0)+"%";
+  const seek = document.getElementById("seek");
+  if(seek && !(seek._drag && seek._drag())){ seek.value = d?Math.round(t/d*1000):0 }
+  const a = document.getElementById("t-cur"), b = document.getElementById("t-left");
+  if(a && !(seek && seek._drag && seek._drag())) a.textContent = fmt(t);
+  if(b) b.textContent = "-"+fmt(d-t);
+  const sc = document.getElementById("sleep-chip"); if(sc) sc.textContent = sleepLabel();
+}
+
+// ---------- ações ----------
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-a]"); if(!b) return;
+  const a = b.dataset.a, id = b.dataset.id;
+  switch(a){
+    case "new-series": sheet = {}; renderSheet(); setTimeout(()=>document.getElementById("f-name")?.focus(),50); break;
+    case "edit-series": sheet = {id:view.id}; renderSheet(); break;
+    case "close-sheet": sheet = null; renderSheet(); break;
+    case "ask-del-series": sheet.confirm = true; renderSheet(); break;
+    case "sheet-noconfirm": sheet.confirm = false; renderSheet(); break;
+    case "del-series": {
+      const sid = sheet.id;
+      if(cur && cur.seriesId===sid){ audio.pause(); audio.removeAttribute("src"); cur=null; fullOpen=false }
+      for(const c of chOf(sid)){ await del("audio",c.id).catch(()=>{}); await del("chapters",c.id).catch(()=>{}) }
+      await del("covers",sid).catch(()=>{}); await del("series",sid).catch(()=>{});
+      chapters = chapters.filter(c=>c.seriesId!==sid); series = series.filter(s=>s.id!==sid);
+      sheet=null; view={name:"home"}; render(); toast("Série apagada"); break;
+    }
+    case "open": view = {name:"series",id}; confirmDel=null; render(); window.scrollTo(0,0); break;
+    case "home": view = {name:"home"}; confirmDel=null; render(); break;
+    case "hide-install": LS.set("hideInstall",true); render(); break;
+    case "play": playChapter(id); break;
+    case "resume": { const c = chapters.find(x=>x.id===id); if(c){ view={name:"series",id:c.seriesId}; await playChapter(id); fullOpen=true; render() } break }
+    case "toggle": if(!cur) break; audio.paused ? audio.play().catch(()=>{}) : audio.pause(); break;
+    case "skip": skip(Number(b.dataset.v)); break;
+    case "prev": { const p = neighbor(-1); if(p) playChapter(p.id); break }
+    case "next": { const n = neighbor(1); if(n) playChapter(n.id); break }
+    case "set-speed": speed = Number(b.dataset.v); audio.playbackRate = speed; LS.set("speed",speed); renderFull(); toast("Velocidade "+speed+"x"); break;
+    case "sleep": cycleSleep(); break;
+    case "full": fullOpen = true; renderFull(); break;
+    case "close-full": fullOpen = false; renderFull(); break;
+    case "toggle-done": { const c = chapters.find(x=>x.id===id); if(c){ c.done=!c.done; if(c.done) c.pos=0; await put("chapters",c).catch(()=>{}); render() } break }
+    case "del-ch": confirmDel = {type:"ch",id}; render(); break;
+    case "cancel-del": confirmDel = null; render(); break;
+    case "close-report": addReport = null; render(); break;
+    case "ask-free": confirmDel = {type:"free"}; render(); break;
+    case "confirm-free": {
+      confirmDel = null; let n = 0;
+      for(const c of chOf(view.id)){ if(c.done && audioIds?.has(c.id) && !(cur && cur.id===c.id)){ await del("audio",c.id).catch(()=>{}); audioIds.delete(c.id); n++ } }
+      render(); toast(`Áudio de ${n} capítulo(s) apagado`); break;
+    }
+    case "confirm-del": {
+      const cid = confirmDel.id; confirmDel=null;
+      if(cur && cur.id===cid){ audio.pause(); audio.removeAttribute("src"); cur=null; fullOpen=false }
+      await del("audio",cid).catch(()=>{}); await del("chapters",cid).catch(()=>{});
+      audioIds?.delete(cid); chapters = chapters.filter(c=>c.id!==cid); render(); toast("Capítulo apagado"); break;
+    }
+  }
+});
+document.addEventListener("keydown", e => {
+  if(e.target.matches("input,textarea")) return;
+  if(e.key===" " && cur){ e.preventDefault(); audio.paused?audio.play():audio.pause() }
+  if(e.key==="ArrowLeft") skip(-15); if(e.key==="ArrowRight") skip(15);
+  if(e.key==="Escape"){ if(sheet){sheet=null;renderSheet()} else if(fullOpen){fullOpen=false;renderFull()} }
+});
+
+load().then(async ()=>{
+  const lp = lastPlayed();
+  if(lp && await loadAudio(lp)){ cur = lp; setMediaSession() } // prepara sem tocar
+  render();
+});
+if("serviceWorker" in navigator && location.protocol!=="file:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+</body>
+</html>
