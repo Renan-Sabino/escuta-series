@@ -126,7 +126,7 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:0}
 </head>
 <body>
 <div class="wrap" id="app"></div>
-<audio id="audio" preload="metadata" playsinline></audio>
+<audio id="audio" preload="auto" playsinline></audio>
 
 <script>
 (() => {
@@ -223,6 +223,7 @@ const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 function render(){
   if(view.name==="series") renderSeries(); else renderHome();
   renderMini(); renderSheet(); if(fullOpen) renderFull();
+  preloadNext();
 }
 
 function lastPlayed(){
@@ -382,18 +383,44 @@ async function addFiles(sid, files){
 
 // ---------- player ----------
 let objUrl = null;
-async function loadAudio(c){
-  let blob; try{ blob = toBlob(await get("audio",c.id)) }catch{}
-  if(!blob) return false;
-  if(objUrl) URL.revokeObjectURL(objUrl);
-  objUrl = URL.createObjectURL(blob);
+// O próximo capítulo fica pronto na memória antes do atual acabar.
+// Assim, no fim do capítulo, a troca acontece na hora, sem esperar nada:
+// com a tela bloqueada o iPhone congela o app se o áudio parar, então
+// qualquer espera entre um capítulo e outro fazia a reprodução parar.
+let pre = null, preLoading = null;
+function nextPlayable(){
+  if(!cur) return null;
+  const cs = chOf(cur.seriesId); const i = cs.findIndex(c=>c.id===cur.id);
+  for(let j=i+1;j<cs.length;j++){ if(!audioIds || audioIds.has(cs[j].id)) return cs[j] }
+  return null;
+}
+function dropPre(){ if(pre){ URL.revokeObjectURL(pre.url); pre = null } }
+async function preloadNext(){
+  const n = nextPlayable();
+  if(!n){ dropPre(); return }
+  if((pre && pre.id===n.id) || preLoading===n.id) return;
+  preLoading = n.id;
+  let blob; try{ blob = toBlob(await get("audio",n.id)) }catch{}
+  if(preLoading===n.id) preLoading = null;
+  if(!blob || nextPlayable()?.id!==n.id) return;
+  dropPre(); pre = {id:n.id, url:URL.createObjectURL(blob)};
+}
+function attach(c, url){
+  if(objUrl && objUrl!==url) URL.revokeObjectURL(objUrl);
+  objUrl = url;
   audio.src = objUrl;
   audio.onloadedmetadata = () => {
     if(!c.duration && isFinite(audio.duration)){ c.duration = audio.duration; put("chapters",c).catch(()=>{}) }
     if(c.pos && !c.done && c.pos < (audio.duration||Infinity)-3) audio.currentTime = c.pos;
     audio.playbackRate = speed; updateLive();
   };
-  audio.playbackRate = speed;
+  audio.playbackRate = speed; audio.defaultPlaybackRate = speed;
+}
+async function loadAudio(c){
+  if(pre && pre.id===c.id){ const url = pre.url; pre = null; attach(c,url); return true }
+  let blob; try{ blob = toBlob(await get("audio",c.id)) }catch{}
+  if(!blob) return false;
+  attach(c, URL.createObjectURL(blob));
   return true;
 }
 async function playChapter(id, autoplay=true){
@@ -443,8 +470,18 @@ audio.addEventListener("play",()=>render());
 audio.addEventListener("ended",()=>{
   if(!cur) return; cur.done = true; cur.pos = 0; put("chapters",cur).catch(()=>{});
   if(sleepEnd){ sleepEnd=false; sleepIdx=0; toast("Timer de sono: fim do capítulo"); render(); return }
-  const n = neighbor(1);
-  if(n){ toast("Próximo: "+label(n)); playChapter(n.id) } else { toast("Fim da série até aqui"); render() }
+  const n = nextPlayable();
+  if(!n){ toast("Fim da série até aqui"); render(); return }
+  if(pre && pre.id===n.id){
+    // troca imediata, ainda dentro do fim do capítulo: funciona com a tela bloqueada
+    const url = pre.url; pre = null;
+    if(n.done){ n.done = false; n.pos = 0 }
+    cur = n; attach(n,url);
+    const p = audio.play();
+    if(p) p.catch(()=>audio.addEventListener("canplay",()=>audio.play().catch(()=>{}),{once:true}));
+    LS.set("lastChapter",n.id); n.lp = Date.now(); put("chapters",n).catch(()=>{});
+    setMediaSession(); toast("Próximo: "+label(n)); render();
+  } else { toast("Próximo: "+label(n)); playChapter(n.id) }
 });
 document.addEventListener("visibilitychange",()=>{ if(document.hidden) saveProgress(true) });
 window.addEventListener("pagehide",()=>saveProgress(true));
@@ -529,7 +566,7 @@ document.addEventListener("click", async e => {
     case "skip": skip(Number(b.dataset.v)); break;
     case "prev": { const p = neighbor(-1); if(p) playChapter(p.id); break }
     case "next": { const n = neighbor(1); if(n) playChapter(n.id); break }
-    case "set-speed": speed = Number(b.dataset.v); audio.playbackRate = speed; LS.set("speed",speed); renderFull(); toast("Velocidade "+speed+"x"); break;
+    case "set-speed": speed = Number(b.dataset.v); audio.playbackRate = speed; audio.defaultPlaybackRate = speed; LS.set("speed",speed); renderFull(); toast("Velocidade "+speed+"x"); break;
     case "sleep": cycleSleep(); break;
     case "full": fullOpen = true; renderFull(); break;
     case "close-full": fullOpen = false; renderFull(); break;
