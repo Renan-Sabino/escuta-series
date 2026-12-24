@@ -467,8 +467,8 @@ function setActions(){
   h("play",()=>{ userPaused = false; if(!cur) return; if(audio.src) audio.play().catch(()=>{}); else playChapter(cur.id) });
   h("pause",()=>{ userPaused = true; audio.pause() });
   h("seekbackward",null); h("seekforward",null);
-  h("previoustrack",()=>{ const p = prevPlayable(); if(p){ userPaused = false; playChapter(p.id) } else skip(-9e9) });
-  h("nexttrack",()=>{ const n = nextPlayable(); if(n){ userPaused = false; playChapter(n.id) } });
+  h("previoustrack",()=>{ const p = prevPlayable(); remoteLog("anterior", p); if(p) switchNow(p); else skip(-9e9) });
+  h("nexttrack",()=>{ const n = nextPlayable(); remoteLog("próximo", n); if(n) switchNow(n) });
   h("seekto",null); h("skipad",null);
 }
 // barra de progresso na tela bloqueada
@@ -478,6 +478,25 @@ function posState(){
 }
 let userPaused = false;
 setActions();
+// Troca de capítulo na hora, sem nenhuma espera, para o iPhone aceitar o
+// comando vindo da tela bloqueada (qualquer espera faz ele ignorar o play).
+function switchNow(c){
+  const url = takePre(c.id);
+  if(!url){ userPaused = false; playChapter(c.id); return }
+  saveProgress(true);
+  if(c.done){ c.done = false; c.pos = 0 }
+  userPaused = false; cur = c; attach(c,url);
+  const p = audio.play();
+  if(p) p.catch(()=>audio.addEventListener("canplay",()=>audio.play().catch(()=>{}),{once:true}));
+  setTimeout(()=>{ if(cur===c && audio.paused && !userPaused) audio.play().catch(()=>{}) },1500);
+  LS.set("lastChapter",c.id); c.lp = Date.now(); put("chapters",c).catch(()=>{});
+  setMediaSession(); render();
+}
+// diagnóstico temporário: guarda o último botão apertado na tela bloqueada
+function remoteLog(btn, target){
+  const d = new Date();
+  LS.set("remoteLog", `${btn} às ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}${target?" → "+label(target):" (não há capítulo)"}${target&&!preCache.has(target.id)?" · sem pré-carga":""}`);
+}
 function skip(sec){ if(!cur) return; audio.currentTime = Math.max(0,Math.min((audio.duration||0)-0.5,audio.currentTime+sec)); saveProgress(true); updateLive() }
 
 audio.addEventListener("timeupdate",()=>{
@@ -546,6 +565,7 @@ function renderFull(){
     <div class="extras speeds">${speeds.map(v=>`<button class="chip ${v===speed?"on":""}" data-a="set-speed" data-v="${v}" aria-pressed="${v===speed}">${v}x</button>`).join("")}</div>
     <div class="extras"><button class="chip" id="sleep-chip" data-a="sleep" aria-label="Timer de sono">${sleepLabel()}</button></div>
     <p class="note">Ao terminar, o próximo capítulo começa sozinho.</p>
+    ${LS.get("remoteLog",null)?`<p class="note">Último botão da tela bloqueada: ${esc(LS.get("remoteLog",""))}</p>`:""}
   </div>`;
   const seek = el.querySelector("#seek");
   let dragging=false;
@@ -590,8 +610,8 @@ document.addEventListener("click", async e => {
     case "resume": { const c = chapters.find(x=>x.id===id); if(c){ view={name:"series",id:c.seriesId}; await playChapter(id); fullOpen=true; render() } break }
     case "toggle": if(!cur) break; if(audio.paused){ userPaused = false; audio.play().catch(()=>{}) } else { userPaused = true; audio.pause() } break;
     case "skip": skip(Number(b.dataset.v)); break;
-    case "prev": { const p = prevPlayable(); if(p){ userPaused = false; playChapter(p.id) } break }
-    case "next": { const n = nextPlayable(); if(n){ userPaused = false; playChapter(n.id) } break }
+    case "prev": { const p = prevPlayable(); if(p) switchNow(p); break }
+    case "next": { const n = nextPlayable(); if(n) switchNow(n); break }
     case "set-speed": speed = Number(b.dataset.v); audio.playbackRate = speed; audio.defaultPlaybackRate = speed; LS.set("speed",speed); renderFull(); toast("Velocidade "+speed+"x"); break;
     case "sleep": cycleSleep(); break;
     case "full": fullOpen = true; renderFull(); break;
