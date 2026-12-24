@@ -469,7 +469,9 @@ function setActions(){
   h("seekbackward",null); h("seekforward",null);
   h("previoustrack",()=>{ const p = prevPlayable(); remoteLog("anterior", p); if(p) switchNow(p); else skip(-9e9) });
   h("nexttrack",()=>{ const n = nextPlayable(); remoteLog("próximo", n); if(n) switchNow(n) });
-  h("seekto",null); h("skipad",null);
+  h("seekto",null);
+  // "skipad" não é registrado: no iPhone ele parece usar o mesmo botão de "próximo"
+  // e, desligado, deixava o botão de próximo apagado e sem funcionar.
 }
 // barra de progresso na tela bloqueada
 function posState(){

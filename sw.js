@@ -1,6 +1,6 @@
 // Guarda o app no celular para abrir sem internet.
 // Com internet, busca a versão nova; sem internet, usa a guardada.
-const CACHE = "escuta-v5";
+const CACHE = "escuta-v6";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
