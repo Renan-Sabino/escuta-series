@@ -119,8 +119,10 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:0}
 .chip.on{background:var(--accent);color:var(--accent-fg)}
 .speeds{gap:6px}.speeds .chip{padding:8px 10px}
 .note{font-size:12px;color:var(--muted);text-align:center;margin:0}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:60;max-width:calc(100% - 32px)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top,0px));box-shadow:0 8px 24px rgba(0,0,0,.25);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:60;max-width:calc(100% - 32px)}
 .confirm{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:12px;background:var(--raised)}
+/* toda confirmação aparece presa no topo da tela, visível de qualquer ponto da lista */
+.confirm.top{position:fixed;z-index:70;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(528px,calc(100% - 24px));border:1px solid var(--line);box-shadow:0 14px 40px rgba(0,0,0,.4)}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:up .22s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
 </style>
 </head>
@@ -262,7 +264,7 @@ function renderSeries(){
   const s = series.find(x=>x.id===view.id); if(!s){ view={name:"home"}; return renderHome() }
   const cs = chOf(s.id);
   const nextUp = cs.find(c=>!c.done) || cs[0];
-  const freeable = cs.filter(c=>c.done && audioIds?.has(c.id) && !(cur && cur.id===c.id));
+  const freeable = cs.filter(c=>c.done && !(cur && cur.id===c.id));
   let h = `<button class="back" data-a="home">‹ Biblioteca</button>
   <div class="stack"><div class="series-head"><div class="cover">${coverHTML(s)}</div><div class="meta"><h1>${esc(s.name)}</h1>${s.desc?`<p>${esc(s.desc)}</p>`:""}<p>${cs.length} capítulos</p></div></div>
   <div class="actions">
@@ -272,10 +274,10 @@ function renderSeries(){
     ${freeable.length?`<button class="btn ghost" data-a="ask-free">Liberar espaço</button>`:""}
   </div>`;
   if(confirmDel && confirmDel.type==="free"){
-    h += `<div class="confirm"><div>Apagar o áudio dos <strong>${freeable.length} capítulos já ouvidos</strong> deste celular? Eles continuam na lista, marcados como ouvidos.</div><div class="row"><button class="btn ghost" data-a="cancel-del">Cancelar</button><button class="btn" data-a="confirm-free">Apagar áudios</button></div></div>`;
+    h += `<div class="confirm top"><div>Apagar ${freeable.length===1?"o <strong>capítulo já ouvido</strong>":`os <strong>${freeable.length} capítulos já ouvidos</strong>`}? ${freeable.length===1?"Ele sai":"Eles saem"} da lista e o áudio é apagado deste celular, como mandar para a lixeira. Não dá para desfazer.</div><div class="row"><button class="btn ghost" data-a="cancel-del">Cancelar</button><button class="btn" data-a="confirm-free">Apagar ${freeable.length===1?"1 capítulo":freeable.length+" capítulos"}</button></div></div>`;
   }
   if(addReport){ const r = addReport;
-    h += `<div class="confirm"><div><strong>Resultado:</strong> você escolheu ${r.picked} arquivo(s). ${r.novos} capítulo(s) novo(s)${r.devolvidos?`, ${r.devolvidos} já estavam na lista (recebi o áudio de novo)`:""}${r.ignorados?`, ${r.ignorados} não eram áudio`:""}.${r.falhas.length?`<br><strong>Não consegui guardar ${r.falhas.length}:</strong> ${esc(r.falhas.slice(0,8).join(", "))}${r.falhas.length>8?"…":""}. Provavelmente faltou espaço no celular.`:""}</div><div class="row"><button class="btn ghost" data-a="close-report">OK</button></div></div>`; }
+    h += `<div class="confirm top"><div><strong>Resultado:</strong> você escolheu ${r.picked} arquivo(s). ${r.novos} capítulo(s) novo(s)${r.devolvidos?`, ${r.devolvidos} já estavam na lista (recebi o áudio de novo)`:""}${r.ignorados?`, ${r.ignorados} não eram áudio`:""}.${r.falhas.length?`<br><strong>Não consegui guardar ${r.falhas.length}:</strong> ${esc(r.falhas.slice(0,8).join(", "))}${r.falhas.length>8?"…":""}. Provavelmente faltou espaço no celular.`:""}</div><div class="row"><button class="btn ghost" data-a="close-report">OK</button></div></div>`; }
   if(!cs.length){
     h += `<div class="empty"><strong>Nenhum capítulo ainda</strong>Toque em "Adicionar MP3" e escolha um ou vários arquivos. A ordem segue o número do capítulo no nome do arquivo.</div>`;
   } else {
@@ -292,7 +294,7 @@ function renderSeries(){
   }
   if(confirmDel && confirmDel.type==="ch"){
     const c = chapters.find(x=>x.id===confirmDel.id);
-    if(c) h += `<div class="confirm"><div>Apagar <strong>${esc(c.title)}</strong>? O áudio sai deste aparelho.</div><div class="row"><button class="btn ghost" data-a="cancel-del">Cancelar</button><button class="btn" data-a="confirm-del">Apagar</button></div></div>`;
+    if(c) h += `<div class="confirm top"><div>Apagar <strong>${esc(c.title)}</strong>? O áudio sai deste aparelho.</div><div class="row"><button class="btn ghost" data-a="cancel-del">Cancelar</button><button class="btn" data-a="confirm-del">Apagar</button></div></div>`;
   }
   h += `</div>`;
   app.innerHTML = h;
@@ -315,12 +317,12 @@ function renderSheet(){
   if(!sheet){ if(el) el.remove(); return }
   if(!el){ el = document.createElement("div"); el.id="sheet"; el.className="sheet-bg"; document.body.appendChild(el) }
   const s = sheet.id ? series.find(x=>x.id===sheet.id) : null;
-  el.innerHTML = `<form class="sheet" id="series-form">
+  el.innerHTML = (s&&sheet.confirm?`<div class="confirm top"><div>Apagar a série inteira e todos os capítulos deste aparelho?</div><div class="row"><button type="button" class="btn ghost" data-a="sheet-noconfirm">Cancelar</button><button type="button" class="btn" data-a="del-series">Apagar série</button></div></div>`:"") + `<form class="sheet" id="series-form">
     <h3>${s?"Editar série":"Nova série"}</h3>
     <label class="field"><span>Nome</span><input id="f-name" type="text" required value="${esc(s?.name||"")}" placeholder="Ex.: O Domador de Dragões"></label>
     <label class="field"><span>Descrição (opcional)</span><textarea id="f-desc" placeholder="Sobre o que é a história">${esc(s?.desc||"")}</textarea></label>
     <label class="file-pick">${I.plus}<span id="f-cover-l">${s&&covers[s.id]?"Trocar capa":"Escolher capa (opcional)"}</span><input id="f-cover" type="file" accept="image/*"></label>
-    ${s?(sheet.confirm?`<div class="confirm"><div>Apagar a série inteira e todos os capítulos deste aparelho?</div><div class="row"><button type="button" class="btn ghost" data-a="sheet-noconfirm">Cancelar</button><button type="button" class="btn" data-a="del-series">Apagar série</button></div></div>`:`<button type="button" class="btn danger" data-a="ask-del-series">Apagar série</button>`):""}
+    ${s&&!sheet.confirm?`<button type="button" class="btn danger" data-a="ask-del-series">Apagar série</button>`:""}
     <div class="row"><button type="button" class="btn ghost" data-a="close-sheet">Cancelar</button><button type="submit" class="btn">Salvar</button></div>
   </form>`;
   const cov = el.querySelector("#f-cover");
@@ -387,23 +389,27 @@ let objUrl = null;
 // Assim, no fim do capítulo, a troca acontece na hora, sem esperar nada:
 // com a tela bloqueada o iPhone congela o app se o áudio parar, então
 // qualquer espera entre um capítulo e outro fazia a reprodução parar.
-let pre = null, preLoading = null;
-function nextPlayable(){
+// O anterior também fica pronto, para o botão de voltar da tela bloqueada responder na hora.
+const preCache = new Map(), preLoading = new Set();
+function playableFrom(dir){
   if(!cur) return null;
   const cs = chOf(cur.seriesId); const i = cs.findIndex(c=>c.id===cur.id);
-  for(let j=i+1;j<cs.length;j++){ if(!audioIds || audioIds.has(cs[j].id)) return cs[j] }
+  for(let j=i+dir;j>=0&&j<cs.length;j+=dir){ if(!audioIds || audioIds.has(cs[j].id)) return cs[j] }
   return null;
 }
-function dropPre(){ if(pre){ URL.revokeObjectURL(pre.url); pre = null } }
+const nextPlayable = () => playableFrom(1), prevPlayable = () => playableFrom(-1);
+function takePre(id){ const u = preCache.get(id); if(u) preCache.delete(id); return u||null }
 async function preloadNext(){
-  const n = nextPlayable();
-  if(!n){ dropPre(); return }
-  if((pre && pre.id===n.id) || preLoading===n.id) return;
-  preLoading = n.id;
-  let blob; try{ blob = toBlob(await get("audio",n.id)) }catch{}
-  if(preLoading===n.id) preLoading = null;
-  if(!blob || nextPlayable()?.id!==n.id) return;
-  dropPre(); pre = {id:n.id, url:URL.createObjectURL(blob)};
+  const want = [nextPlayable(), prevPlayable()].filter(Boolean).map(c=>c.id);
+  for(const [id,u] of preCache){ if(!want.includes(id)){ URL.revokeObjectURL(u); preCache.delete(id) } }
+  for(const id of want){
+    if(preCache.has(id) || preLoading.has(id)) continue;
+    preLoading.add(id);
+    let blob; try{ blob = toBlob(await get("audio",id)) }catch{}
+    preLoading.delete(id);
+    const still = [nextPlayable(), prevPlayable()].some(c=>c && c.id===id);
+    if(blob && still && !preCache.has(id)) preCache.set(id, URL.createObjectURL(blob));
+  }
 }
 function attach(c, url){
   if(objUrl && objUrl!==url) URL.revokeObjectURL(objUrl);
@@ -417,7 +423,7 @@ function attach(c, url){
   audio.playbackRate = speed; audio.defaultPlaybackRate = speed;
 }
 async function loadAudio(c){
-  if(pre && pre.id===c.id){ const url = pre.url; pre = null; attach(c,url); return true }
+  const ready = takePre(c.id); if(ready){ attach(c,ready); return true }
   let blob; try{ blob = toBlob(await get("audio",c.id)) }catch{}
   if(!blob) return false;
   attach(c, URL.createObjectURL(blob));
@@ -450,35 +456,54 @@ function setMediaSession(){
   const s = series.find(x=>x.id===cur.seriesId);
   try{
     navigator.mediaSession.metadata = new MediaMetadata({title:label(cur), artist:s?.name||"", album:s?.name||"", artwork: covers[cur.seriesId]?[{src:covers[cur.seriesId],sizes:"512x512"}]:[]});
-    navigator.mediaSession.setActionHandler("play",()=>audio.play());
-    navigator.mediaSession.setActionHandler("pause",()=>audio.pause());
-    navigator.mediaSession.setActionHandler("seekbackward",()=>skip(-15));
-    navigator.mediaSession.setActionHandler("seekforward",()=>skip(15));
-    navigator.mediaSession.setActionHandler("previoustrack",()=>{const p=neighbor(-1); if(p) playChapter(p.id)});
-    navigator.mediaSession.setActionHandler("nexttrack",()=>{const n=neighbor(1); if(n) playChapter(n.id)});
   }catch{}
 }
+// Na tela bloqueada do iPhone, se existirem os botões de pular 15 s, ele mostra
+// esses no lugar de "próxima" e "anterior". Por isso eles ficam desligados ali.
+function setActions(){
+  if(!("mediaSession" in navigator)) return;
+  const h = (k,f) => { try{ navigator.mediaSession.setActionHandler(k,f) }catch{} };
+  h("play",()=>{ userPaused = false; if(!cur) return; if(audio.src) audio.play().catch(()=>{}); else playChapter(cur.id) });
+  h("pause",()=>{ userPaused = true; audio.pause() });
+  h("seekbackward",null); h("seekforward",null);
+  h("previoustrack",()=>{ const p = prevPlayable(); if(p){ userPaused = false; playChapter(p.id) } else skip(-9e9) });
+  h("nexttrack",()=>{ const n = nextPlayable(); if(n){ userPaused = false; playChapter(n.id) } });
+  h("seekto",e=>{ if(!cur||e.seekTime==null) return; audio.currentTime = e.seekTime; saveProgress(true); posState() });
+  h("stop",()=>{ userPaused = true; audio.pause() });
+}
+// barra de progresso na tela bloqueada
+function posState(){
+  try{ if("mediaSession" in navigator && navigator.mediaSession.setPositionState && isFinite(audio.duration) && audio.duration>0)
+    navigator.mediaSession.setPositionState({duration:audio.duration, position:Math.min(audio.currentTime,audio.duration), playbackRate:audio.playbackRate||1}) }catch{}
+}
+let userPaused = false;
+setActions();
 function skip(sec){ if(!cur) return; audio.currentTime = Math.max(0,Math.min((audio.duration||0)-0.5,audio.currentTime+sec)); saveProgress(true); updateLive() }
 
 audio.addEventListener("timeupdate",()=>{
   saveProgress(false);
-  if(sleepAt && Date.now()>=sleepAt){ sleepAt=0; sleepIdx=0; audio.pause(); toast("Timer de sono: áudio pausado") }
+  if(sleepAt && Date.now()>=sleepAt){ sleepAt=0; sleepIdx=0; userPaused = true; audio.pause(); toast("Timer de sono: áudio pausado") }
   updateLive();
 });
-audio.addEventListener("pause",()=>{ saveProgress(true); render() });
-audio.addEventListener("play",()=>render());
+audio.addEventListener("pause",()=>{ saveProgress(true); try{ navigator.mediaSession.playbackState = "paused" }catch{}; render() });
+audio.addEventListener("play",()=>{ try{ navigator.mediaSession.playbackState = "playing" }catch{}; posState(); render() });
+audio.addEventListener("loadedmetadata",posState);
+audio.addEventListener("ratechange",posState);
+audio.addEventListener("seeked",posState);
 audio.addEventListener("ended",()=>{
   if(!cur) return; cur.done = true; cur.pos = 0; put("chapters",cur).catch(()=>{});
   if(sleepEnd){ sleepEnd=false; sleepIdx=0; toast("Timer de sono: fim do capítulo"); render(); return }
   const n = nextPlayable();
   if(!n){ toast("Fim da série até aqui"); render(); return }
-  if(pre && pre.id===n.id){
+  const url = takePre(n.id);
+  if(url){
     // troca imediata, ainda dentro do fim do capítulo: funciona com a tela bloqueada
-    const url = pre.url; pre = null;
     if(n.done){ n.done = false; n.pos = 0 }
     cur = n; attach(n,url);
     const p = audio.play();
     if(p) p.catch(()=>audio.addEventListener("canplay",()=>audio.play().catch(()=>{}),{once:true}));
+    // confere de novo: se o próximo não começou a tocar, tenta outra vez
+    setTimeout(()=>{ if(cur===n && audio.paused && !userPaused) audio.play().catch(()=>{}) },1500);
     LS.set("lastChapter",n.id); n.lp = Date.now(); put("chapters",n).catch(()=>{});
     setMediaSession(); toast("Próximo: "+label(n)); render();
   } else { toast("Próximo: "+label(n)); playChapter(n.id) }
@@ -545,7 +570,7 @@ document.addEventListener("click", async e => {
   const a = b.dataset.a, id = b.dataset.id;
   switch(a){
     case "new-series": sheet = {}; renderSheet(); setTimeout(()=>document.getElementById("f-name")?.focus(),50); break;
-    case "edit-series": sheet = {id:view.id}; renderSheet(); break;
+    case "edit-series": sheet = {id:view.id}; confirmDel = null; addReport = null; render(); break;
     case "close-sheet": sheet = null; renderSheet(); break;
     case "ask-del-series": sheet.confirm = true; renderSheet(); break;
     case "sheet-noconfirm": sheet.confirm = false; renderSheet(); break;
@@ -560,25 +585,27 @@ document.addEventListener("click", async e => {
     case "open": view = {name:"series",id}; confirmDel=null; render(); window.scrollTo(0,0); break;
     case "home": view = {name:"home"}; confirmDel=null; render(); break;
     case "hide-install": LS.set("hideInstall",true); render(); break;
-    case "play": playChapter(id); break;
+    case "play": userPaused = false; playChapter(id); break;
     case "resume": { const c = chapters.find(x=>x.id===id); if(c){ view={name:"series",id:c.seriesId}; await playChapter(id); fullOpen=true; render() } break }
-    case "toggle": if(!cur) break; audio.paused ? audio.play().catch(()=>{}) : audio.pause(); break;
+    case "toggle": if(!cur) break; if(audio.paused){ userPaused = false; audio.play().catch(()=>{}) } else { userPaused = true; audio.pause() } break;
     case "skip": skip(Number(b.dataset.v)); break;
-    case "prev": { const p = neighbor(-1); if(p) playChapter(p.id); break }
-    case "next": { const n = neighbor(1); if(n) playChapter(n.id); break }
+    case "prev": { const p = prevPlayable(); if(p){ userPaused = false; playChapter(p.id) } break }
+    case "next": { const n = nextPlayable(); if(n){ userPaused = false; playChapter(n.id) } break }
     case "set-speed": speed = Number(b.dataset.v); audio.playbackRate = speed; audio.defaultPlaybackRate = speed; LS.set("speed",speed); renderFull(); toast("Velocidade "+speed+"x"); break;
     case "sleep": cycleSleep(); break;
     case "full": fullOpen = true; renderFull(); break;
     case "close-full": fullOpen = false; renderFull(); break;
     case "toggle-done": { const c = chapters.find(x=>x.id===id); if(c){ c.done=!c.done; if(c.done) c.pos=0; await put("chapters",c).catch(()=>{}); render() } break }
-    case "del-ch": confirmDel = {type:"ch",id}; render(); break;
+    case "del-ch": confirmDel = {type:"ch",id}; addReport = null; render(); break;
     case "cancel-del": confirmDel = null; render(); break;
     case "close-report": addReport = null; render(); break;
-    case "ask-free": confirmDel = {type:"free"}; render(); break;
+    case "ask-free": confirmDel = {type:"free"}; addReport = null; render(); break;
     case "confirm-free": {
       confirmDel = null; let n = 0;
-      for(const c of chOf(view.id)){ if(c.done && audioIds?.has(c.id) && !(cur && cur.id===c.id)){ await del("audio",c.id).catch(()=>{}); audioIds.delete(c.id); n++ } }
-      render(); toast(`Áudio de ${n} capítulo(s) apagado`); break;
+      const gone = new Set();
+      for(const c of chOf(view.id)){ if(c.done && !(cur && cur.id===c.id)){ await del("audio",c.id).catch(()=>{}); await del("chapters",c.id).catch(()=>{}); audioIds?.delete(c.id); gone.add(c.id); n++ } }
+      chapters = chapters.filter(c=>!gone.has(c.id));
+      render(); toast(`${n} capítulo(s) apagado(s)`); break;
     }
     case "confirm-del": {
       const cid = confirmDel.id; confirmDel=null;
