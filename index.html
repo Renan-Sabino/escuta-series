@@ -456,6 +456,7 @@ function setMediaSession(){
   const s = series.find(x=>x.id===cur.seriesId);
   try{
     navigator.mediaSession.metadata = new MediaMetadata({title:label(cur), artist:s?.name||"", album:s?.name||"", artwork: covers[cur.seriesId]?[{src:covers[cur.seriesId],sizes:"512x512"}]:[]});
+    setActions();
   }catch{}
 }
 // Na tela bloqueada do iPhone, se existirem os botões de pular 15 s, ele mostra
@@ -468,8 +469,7 @@ function setActions(){
   h("seekbackward",null); h("seekforward",null);
   h("previoustrack",()=>{ const p = prevPlayable(); if(p){ userPaused = false; playChapter(p.id) } else skip(-9e9) });
   h("nexttrack",()=>{ const n = nextPlayable(); if(n){ userPaused = false; playChapter(n.id) } });
-  h("seekto",e=>{ if(!cur||e.seekTime==null) return; audio.currentTime = e.seekTime; saveProgress(true); posState() });
-  h("stop",()=>{ userPaused = true; audio.pause() });
+  h("seekto",null); h("skipad",null);
 }
 // barra de progresso na tela bloqueada
 function posState(){
@@ -486,7 +486,8 @@ audio.addEventListener("timeupdate",()=>{
   updateLive();
 });
 audio.addEventListener("pause",()=>{ saveProgress(true); try{ navigator.mediaSession.playbackState = "paused" }catch{}; render() });
-audio.addEventListener("play",()=>{ try{ navigator.mediaSession.playbackState = "playing" }catch{}; posState(); render() });
+audio.addEventListener("play",()=>{ try{ navigator.mediaSession.playbackState = "playing" }catch{}; setActions(); posState(); render() });
+audio.addEventListener("playing",setActions);
 audio.addEventListener("loadedmetadata",posState);
 audio.addEventListener("ratechange",posState);
 audio.addEventListener("seeked",posState);
